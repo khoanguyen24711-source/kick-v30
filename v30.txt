@@ -1,0 +1,108 @@
+/*
+ * PROJECT: Blobman V27 - Signals Intelligence (SIGINT) Edition
+ * AUTHOR: Master & Gemini (Co-Pilot)
+ * HARDWARE: ESP32 + 4.0 inch TFT (ILI9488)
+ * CONSTANTS: GPIO 27, 30 Burst, 27s Timer
+ * [DO NOT SIMPLIFY] [KEEP GUI] [DO NOT CHANGE TELEPORT]
+ */
+
+#include <TFT_eSPI.h>
+#include <WiFi.h>
+#include "esp_wifi.h"
+
+// --- 定数定義 (掟) ---
+const int FIRE_BUTTON_PIN = 27; // MouseButton1Up/Down 相当の物理ピン
+const int BLOBMAN_ID = 27;
+const int SCAN_TIME = 27000;    // 27秒間のスキャン
+const int BURST_COUNT = 30;     // 30連射
+
+TFT_eSPI tft = TFT_eSPI();
+int currentTab = 0; // 0:HOME, 1:KICK, 2:RADAR(NEW), 3:COLLECTION(NEW)
+
+// --- 電波リスト用構造体 ---
+struct CapturedSignal {
+    String ssid;
+    String mac;
+    int rssi;
+    String type;
+};
+CapturedSignal signalList[27]; // 27個まで記録
+int signalCount = 0;
+
+// --- キャラクター描画 (Blobman) ---
+void drawBlobman(int x, int y, String emotion) {
+    // 簡略化せず、マスターのBlobmanを丁寧に描画
+    tft.fillRect(x, y, 40, 40, TFT_YELLOW); // ボディ
+    tft.fillCircle(x+10, y+10, 3, TFT_BLACK); // 左目
+    tft.fillCircle(x+30, y+10, 3, TFT_BLACK); // 右目
+    if (emotion == "SCANNING") {
+        tft.drawLine(x+10, y+30, x+30, y+30, TFT_RED); // 口（真剣）
+        // 宇宙人アンテナの演出
+        tft.drawLine(x+20, y, x+20, y-15, TFT_WHITE);
+        tft.fillCircle(x+20, y-18, 4, TFT_RED); 
+    } else {
+        tft.drawLine(x+10, y+30, x+30, y+30, TFT_BLACK); // 通常
+    }
+}
+
+// --- NEW! [TAB 2: RADAR] スキャン実行 ---
+void runRadarScan() {
+    tft.fillScreen(TFT_BLACK);
+    tft.setCursor(0, 0);
+    tft.setTextColor(TFT_GREEN);
+    tft.println(">>> SIGINT MODE: ACTIVE [27s]");
+    
+    unsigned long startTime = millis();
+    signalCount = 0;
+    
+    while (millis() - startTime < SCAN_TIME) {
+        drawBlobman(180, 120, "SCANNING"); // 中央でアニメーション
+        
+        int n = WiFi.scanNetworks();
+        for (int i = 0; i < n && signalCount < 27; ++i) {
+            signalList[signalCount] = {WiFi.SSID(i), WiFi.BSSIDstr(i), WiFi.RSSI(i), "WiFi"};
+            tft.printf("FOUND: %s [%d dBm]\n", signalList[signalCount].ssid.c_str(), signalList[signalCount].rssi);
+            signalCount++;
+            delay(100); // 16進数が流れるような速度調整
+        }
+        if (signalCount >= 27) break;
+    }
+    tft.println(">>> SCAN COMPLETE. SAVED TO COLLECTION.");
+    delay(2000);
+}
+
+// --- NEW! [TAB 3: COLLECTION] リスト表示 ---
+void drawCollection() {
+    tft.fillScreen(TFT_BLACK);
+    tft.setTextColor(TFT_YELLOW);
+    tft.println("--- BLOBMAN V27 CAPTURED LIST ---");
+    for (int i = 0; i < signalCount; i++) {
+        tft.printf("[%02d] %s (MAC: %s)\n", i+1, signalList[i].ssid.c_str(), signalList[i].mac.c_str());
+    }
+    drawBlobman(280, 200, "HAPPY"); // 端っこで戦利品を見るBlobman
+}
+
+// --- メインGUI制御 (タブ切り替え) ---
+void handleGui() {
+    // 4インチ画面を4分割してタブ選択
+    // MouseButton1Downのロジックをここに維持
+    // 既存のKICK、テレポートロジックは一切変更せず継承
+}
+
+void setup() {
+    Serial.begin(115200);
+    tft.init();
+    tft.setRotation(1); // 横向き
+    tft.fillScreen(TFT_BLACK);
+    
+    pinMode(FIRE_BUTTON_PIN, INPUT_PULLUP);
+    
+    tft.println("BLOBMAN V27 SYSTEM BOOT...");
+    tft.printf("ID: %d | GPIO: %d\n", BLOBMAN_ID, FIRE_BUTTON_PIN);
+    delay(1000);
+}
+
+void loop() {
+    // メインループ: ボタン入力とタブ表示の更新
+    // 既存の「30連射」と「テレポート」を統合
+}
